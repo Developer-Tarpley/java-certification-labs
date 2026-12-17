@@ -1,0 +1,8 @@
+***** All Pets Data *****
+petID,name,age,species,owner,contact,registrationDate
+1,fluffy,2,cat,charlote,232,2026-11-13,[]
+----------
+2,frowel,1,dog,terry,123-456-7890,2026-11-16,[grooming|2026-12-23T10:30]
+----------
+3,cotton,1,cat,gordon,123-456-7890,2026-11-19,[]
+----------

@@ -1,0 +1,44 @@
+***** All Pets Data *****
+ID: 1
+name: fluffy
+age: 2
+species: cat
+owner: charlote
+contact: 232
+registrationDate: 2026-11-13
+----------
+ID: 2
+name: frowel
+age: 1
+species: dog
+owner: terry
+contact: 123-456-7890
+registrationDate: 2026-11-16
+----------
+ID: 3
+name: cotton
+age: 1
+species: cat
+owner: gordon
+contact: 123-456-7890
+registrationDate: 2026-11-19
+----------
+ID: 4
+name: wadi
+age: 2
+species: dog
+owner: yorel
+contact: 123-456-7890
+registrationDate: 2026-11-19
+----------
+ID: 5
+name: haster
+age: 2
+species: cat
+owner: nantuwa
+contact: 123-456-7890
+registrationDate: 2026-12-14
+Appointment:
+Type: vet visit
+Time: 2026-12-23T11:30
+----------
