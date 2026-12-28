@@ -1,0 +1,766 @@
+import java.util.Map;
+import java.util.HashMap;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
+
+import java.io.File;
+import java.io.FileReader;
+import java.io.BufferedReader;
+import java.io.FileWriter;
+import java.io.BufferedWriter;
+import java.io.IOException;
+
+// import com.fasterxml.jackson.databind.JsonNode;
+// import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.util.Scanner;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+// import com.google.gson.Gson;
+
+public class PetCareScheduler {
+    private static Scanner scanner = new Scanner(System.in);
+    private static Map<Integer, Pet> pets = new HashMap<>();
+    private static String filename = null;
+
+    public static void main(String[] args) {
+        loadPetData();
+        while (true) {
+            System.out.println("\nChoose an option...");
+            System.out.println(
+                    "\n1 - Register a pet" +
+                            "\n2 - Schedule an appointment" +
+                            "\n3 - Store pet data" +
+                            // "\n 3 to update notes" +
+                            "\n4 - Display records" +
+                            "\n5 - Generate a report" +
+                            "\n0 - Exit");
+            try {
+
+                int userChoice = scanner.nextInt();
+                scanner.nextLine();
+
+                switch (userChoice) {
+                    case 1:
+                        registerPet();
+                        break;
+                    case 2:
+                        addAppointment();
+                        break;
+                    case 3:
+                        storePetData(false);
+                        break;
+                    case 4:
+                        System.out.println("\nWhat would you like to view?");
+                        System.out.println(
+                                "\n1 View registered pets" +
+                                        "\n2 View specific pet appointments" +
+                                        "\n3 View all upcoming appointments" +
+                                        "\n4 View all appointment history");
+                        int choice = scanner.nextInt();
+                        scanner.nextLine();
+                        displayRecords(choice);
+                        break;
+                    case 5:
+                        System.out.println("\nWhich report would you like?");
+                        System.out.println(
+                                "\n1 View today's appointments" +
+                                        "\n2 View this weeks appointments" +
+                                        "\n3 View appointments for next week" +
+                                        "\n4 View overdue vet visit(more than 6-months)");
+                        int reportChoice = scanner.nextInt();
+                        scanner.nextLine();
+                        generateReport(reportChoice);
+                        break;
+                    case 0:
+                        System.out.println("Exiting....");
+                        System.out.println("Goodbye!");
+                        scanner.close();
+                        return;
+
+                    default:
+                        System.out.println("Invalid option, Please try again.");
+
+                }
+            } catch (Exception e) {
+                System.out.println(e.getMessage());
+            }
+        }
+    }
+
+    private static void jsonFormat() {
+        File file = new File(filename);
+
+        if (file.exists()) {
+            try {
+                ObjectMapper mapper = new ObjectMapper();
+
+                JsonNode root = mapper.readTree(file);
+                JsonNode petsArray = root.get("pets");
+
+                pets.clear();
+
+                for (JsonNode petNode : petsArray) {
+
+                    int id = Integer.parseInt(
+                            petNode.get("ID").asText());
+
+                    Pet pet = new Pet(
+                            petNode.get("name").asText(),
+                            petNode.get("species").asText(),
+                            Integer.parseInt(petNode.get("age").asText()),
+                            petNode.get("owner").asText(),
+                            petNode.get("contact").asText(),
+                            petNode.get("registrationDate").asText());
+
+                    for (String appointment : appointments) {
+                        appointment = appointment.replace("[", "").replace("]", "").trim();
+                        if (appointment.isEmpty()) {
+                            continue;
+                        }
+                        String type = appointment.substring(0, appointment.indexOf("|"));
+                        LocalDateTime dateTime = LocalDateTime
+                                .parse(appointment.substring(appointment.indexOf("|") + 1).trim());
+                        Appointment newAppointment = new Appointment(type, dateTime);
+                        newPet.addAppointment(newAppointment);
+                    }
+
+                    pets.put(id, pet);
+                }
+
+                System.out.println("Data loaded successfully!");
+
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+        } else {
+            System.out.println("No pet file found.");
+        }
+    }
+
+    /*
+     * private static void csvFormat() {
+     * File file = new File("registeredPetsData.csv");
+     * // load data
+     * }
+     * 
+     * private static void xmlFormat() {
+     * File file = new File("registeredPetsData.xml");
+     * // load data
+     * }
+     */
+
+    private static void textFormat() {
+        File file = new File(filename);
+        if (file.exists()) {
+            try {
+                FileReader reader = new FileReader(file);
+                BufferedReader bufferedReader = new BufferedReader(reader);
+                String line;
+
+                int petId = 0;
+                String petName = "";
+                String species = "";
+                int petAge = 0;
+                String ownerName = "";
+                String ownerContact = "";
+                String registrationDate = "";
+                String[] appointments = {};
+
+                while ((line = bufferedReader.readLine()) != null) {
+                    if (line.startsWith(("ID"))) {
+                        petId = Integer.parseInt(line.substring(3).trim());
+                    } else if (line.startsWith(("name"))) {
+                        petName = line.substring(5).trim();
+                    } else if (line.startsWith(("age"))) {
+                        petAge = Integer.parseInt(line.substring(4).trim());
+                    } else if (line.startsWith(("species"))) {
+                        species = line.substring(8).trim();
+                    } else if (line.startsWith(("owner"))) {
+                        ownerName = line.substring(6).trim();
+                    } else if (line.startsWith(("contact"))) {
+                        ownerContact = line.substring(8).trim();
+                    } else if (line.startsWith(("registrationDate"))) {
+                        registrationDate = line.substring(18).trim();
+                    } else if (line.startsWith(("appointments"))) {
+                        appointments = line.substring(13).trim().split(",");
+                    } else if (line.startsWith("----------")) {
+                        Pet newPet = new Pet(petName, species, petAge, ownerName, ownerContact, registrationDate);
+                        for (String appointment : appointments) {
+                            appointment = appointment.replace("[", "").replace("]", "").trim();
+                            if (appointment.isEmpty()) {
+                                continue;
+                            }
+                            String type = appointment.substring(0, appointment.indexOf("|"));
+                            LocalDateTime dateTime = LocalDateTime
+                                    .parse(appointment.substring(appointment.indexOf("|") + 1).trim());
+                            Appointment newAppointment = new Appointment(type, dateTime);
+                            newPet.addAppointment(newAppointment);
+                        }
+
+                        pets.put(petId, newPet);
+
+                        petId = 0;
+                        petName = "";
+                        species = "";
+                        petAge = 0;
+                        ownerName = "";
+                        ownerContact = "";
+                        registrationDate = "";
+                        appointments = new String[0];
+                    }
+                }
+
+                bufferedReader.close();
+                System.out.println("Data loaded successfully!");
+
+            } catch (IOException ioe) {
+                System.out.println("An error occured: " + ioe.getMessage());
+            } catch (Exception e) {
+                System.out.println("Error loading pets!");
+                e.printStackTrace();
+            }
+
+        } else {
+            System.out.println("No Pets");
+        }
+    }
+
+    private static void loadPetData() {
+        try {
+            /**
+             * should load the data in the format the user wants
+             */
+
+            FileReader reader = new FileReader("filename.txt");
+            filename = reader.readAllAsString();
+            File petsData = new File(filename);
+            if (petsData.exists() && filename.endsWith(".json")) {
+                jsonFormat();
+                // } else if (petsData.exists() && filename.endsWith(".csv")) {
+                csvFormat();
+                // } else if (petsData.exists() && filename.endsWith(".xml")) {
+                xmlFormat();
+            } else if (petsData.exists() && filename.endsWith(".txt")) {
+                textFormat();
+            }
+            reader.close();
+        } catch (IOException ioe) {
+            System.out.println("Error: " + ioe.getMessage());
+        }
+    }
+
+    public static String validateContact(String contact) {
+        if (contact.matches("\\d+{10}")) {
+            return formatContact(contact, true);
+        } else {
+            return "Invalid contact info";
+        }
+    }
+
+    public static String formatContact(String contact, boolean isvalid) {
+        String formatted = null;
+        if (isvalid) {
+            Pattern pattern = Pattern.compile("(\\d{3})(\\d{3})(\\d{4})");
+            Matcher matcher = pattern.matcher(contact);
+            if (matcher.find()) {
+                formatted = matcher.group(1) + "-" + matcher.group(2) + "-" + matcher.group(3);
+            }
+        }
+        return formatted;
+    }
+
+    public static void registerPet() {
+        System.out.println("Enter pet name:");
+        String name = scanner.nextLine();
+
+        System.out.println("Enter pet species:");
+        String species = scanner.nextLine();
+
+        System.out.println("Enter pet age:");
+        int age = scanner.nextInt();
+        scanner.nextLine();
+
+        System.out.println("Enter your name:");
+        String owner = scanner.nextLine();
+
+        System.out.println("Enter contact #:");
+        String contactInput = scanner.nextLine();
+        String validContact = validateContact(contactInput);
+        String contact = "";
+        if (!validContact.equals("Invalid contact info")) {
+            contact = validContact;
+            System.out.println(contact);
+            System.out.println(validContact);
+        }
+
+        LocalDate date = LocalDate.now();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+        String formattedDate = date.format(formatter);
+        String registerDate = formattedDate;
+
+        try {
+            boolean newPet = false;
+            Pet registerPet = new Pet(name, species, age, owner, contact, registerDate);
+            pets.put(registerPet.getPetID(), registerPet);
+            storePetData(!newPet);
+            System.out.println("Registered successfully:");
+            System.out.println(registerPet);
+        } catch (Exception e) {
+            System.out.println("Error occurred, " + e.getMessage());
+        }
+
+    }
+
+    public static void addAppointment() {
+        System.out.println("Enter pet ID: ");
+        int searchId = scanner.nextInt();
+        scanner.nextLine();
+
+        if (pets.containsKey(searchId)) {
+            try {
+
+                System.out.println("Enter appointment type - 1 vet visit, 2 vaccination, 3 grooming");
+                int typeInput = scanner.nextInt();
+                scanner.nextLine();
+
+                String type = null;
+                switch (typeInput) {
+                    case 1:
+                        type = "vet visit";
+                        break;
+                    case 2:
+                        type = "vaccination";
+                        break;
+                    case 3:
+                        type = "grooming";
+                        break;
+                    default:
+                        System.out.println("Invalid option, Please try again");
+                        break;
+                }
+
+                System.out.println("Enter a date to check availabilty - MM-dd");
+                String dateInput = scanner.nextLine();
+
+                // check if on that date the time slot is available then continue
+
+                System.out.println("These are the availble times");
+                LocalTime open = LocalTime.of(8, 30);
+                LocalTime close = LocalTime.of(17, 30);
+
+                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("h:mm a");
+                int option = 1;
+                while (open.isBefore(close)) {
+
+                    System.out.println(option++ + " - " + open.format(formatter));
+
+                    open = open.plusHours(1);
+                }
+
+                System.out.println("Choose a time for appointment");
+                String timeOption = scanner.nextLine();
+                String timeChoice = null;
+                switch (timeOption) {
+                    case "1":
+                        timeChoice = "8:30";
+                        break;
+                    case "2":
+                        timeChoice = "9:30";
+                        break;
+                    case "3":
+                        timeChoice = "10:30";
+                        break;
+                    case "4":
+                        timeChoice = "11:30";
+                        break;
+                    case "5":
+                        timeChoice = "12:30";
+                        break;
+                    case "6":
+                        timeChoice = "1:30";
+                        break;
+                    case "7":
+                        timeChoice = "2:30";
+                        break;
+                    case "8":
+                        timeChoice = "3:30";
+                        break;
+                    case "9":
+                        timeChoice = "4:30";
+                        break;
+                    default:
+                        System.out.println("Invalid option, Please try again");
+                }
+
+                LocalDate date = LocalDate.parse(LocalDate.now().getYear() + "-" + dateInput,
+                        DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+                LocalTime time = LocalTime.parse(timeChoice);
+
+                LocalDateTime appointmentDateTime = LocalDateTime.of(date, time);
+                System.out.println("appt. date time: " + appointmentDateTime);
+                if (appointmentDateTime.isAfter(LocalDateTime.now())) {
+                    // String notes = "";
+
+                    System.out.println("Accepted");
+                    Appointment newAppointment = new Appointment(type, appointmentDateTime);
+
+                    try {
+                        boolean goodAppointment = false;
+                        Pet pet = pets.get(searchId);
+                        System.out.println("Pet search: " + pet);
+                        pet.addAppointment(newAppointment);
+                        storePetData(!goodAppointment);
+                    } catch (Exception e) {
+                        System.out.println(e.getMessage());
+                    }
+
+                } else {
+                    System.out.println("no good");
+                }
+
+                // if both are ok put appointment
+                // else catch exception
+            } catch (Exception e) {
+
+            }
+
+        }
+
+    }
+
+    public static void storeByJson(String file) {
+        /**
+         * if no other data then do not add commas, it causes parse errorring
+         */
+        try {
+            FileWriter writer = new FileWriter(file);
+            BufferedWriter bufferedWriter = new BufferedWriter(writer);
+            bufferedWriter.write("{");
+            // bufferedWriter.write("\n\t\"title\": " + "\"***** All Pets Data *****\",");
+            bufferedWriter.write("\n\t\"pets\": [");
+
+            int countPet = 0;
+            int countAppointment = 0;
+            for (Pet pet : pets.values()) {
+                bufferedWriter.write("\n\t\t{");
+                bufferedWriter.write("\n\t\t\t\"ID\": " + pet.getPetID() + ",");
+                bufferedWriter.write("\n\t\t\t\"name\" : " + "\"" + pet.getPetName() + "\",");
+                bufferedWriter.write("\n\t\t\t\"age\": " + pet.getPetAge() + ",");
+                bufferedWriter.write("\n\t\t\t\"species\": " + "\"" + pet.getPetSpecies() + "\",");
+                bufferedWriter.write("\n\t\t\t\"owner\": " + "\"" + pet.getPetOwner() + "\",");
+                bufferedWriter.write("\n\t\t\t\"contact\": " + "\"" + pet.getPetOwnerContact() + "\",");
+                bufferedWriter.write("\n\t\t\t\"registrationDate\": " + "\"" + pet.getPetRegistrationDate() + "\",");
+                bufferedWriter.write("\n\t\t\t\"appointments\": [");
+                for (Appointment appt : pet.getAppointments()) {
+                    bufferedWriter.write("\n\t\t\t\t\"" + appt + "\"");
+                    countAppointment++;
+                    if (countAppointment < pet.getAppointments().size()) {
+                        bufferedWriter.write(",");
+                    }
+                }
+                bufferedWriter.write("\n\t\t\t]");
+                bufferedWriter.write("\n\t\t}");
+
+                countPet++;
+                if (countPet < pets.size()) {
+                    bufferedWriter.write(",");
+                }
+                // }
+                // bufferedWriter.write("\n----------");
+            }
+            bufferedWriter.write("\n\t]");
+            bufferedWriter.write("\n}");
+
+            System.out.println("Data written successfully!");
+            bufferedWriter.close();
+
+            FileReader reader = new FileReader(file);
+            BufferedReader bufferedReader = new BufferedReader(reader);
+            String line;
+            while ((line = bufferedReader.readLine()) != null) {
+                System.out.println(line);
+            }
+            bufferedReader.close();
+
+        } catch (IOException ioe) {
+            System.out.println("An error occured: " + ioe.getMessage());
+        }
+    }
+
+    /*
+     * public static void storeByCsv(String file) {
+     * try {
+     * FileWriter writer = new FileWriter(file);
+     * BufferedWriter bufferedWriter = new BufferedWriter(writer);
+     * bufferedWriter.write("***** All Pets Data *****");
+     * bufferedWriter.write(
+     * "\npetID,name,age,species,owner,contact,registrationDate");
+     * for (Pet pet : pets.values()) {
+     * bufferedWriter.write("\n" +
+     * pet.getPetID() + "," +
+     * pet.getPetName() + "," +
+     * pet.getPetAge() + "," +
+     * pet.getPetSpecies() + "," +
+     * pet.getPetOwner() + "," +
+     * pet.getPetOwnerContact() + "," +
+     * pet.getPetRegistrationDate() + "," +
+     * pet.getAppointments());
+     * 
+     * bufferedWriter.write("\n----------");
+     * }
+     * System.out.println("Data written successfully!");
+     * bufferedWriter.close();
+     * 
+     * FileReader reader = new FileReader(file);
+     * BufferedReader bufferedReader = new BufferedReader(reader);
+     * String line;
+     * while ((line = bufferedReader.readLine()) != null) {
+     * System.out.println(line);
+     * }
+     * bufferedReader.close();
+     * } catch (IOException ioe) {
+     * System.out.println("An error occured: " + ioe.getMessage());
+     * }
+     * }
+     */
+
+    /*
+     * public static void storeByXml(String file) {
+     * try {
+     * FileWriter writer = new FileWriter(file);
+     * BufferedWriter bufferedWriter = new BufferedWriter(writer);
+     * bufferedWriter.write("<data>***** All Pets Data *****</data>");
+     * bufferedWriter.write("\n<pets>");
+     * for (Pet pet : pets.values()) {
+     * bufferedWriter.write("\n<pet>");
+     * bufferedWriter.write("\n<petID>" + pet.getPetID() + "</petID>");
+     * bufferedWriter.write("\n<name>" + pet.getPetName() + "</name>");
+     * bufferedWriter.write("\n<age>" + pet.getPetAge() + "</age>");
+     * bufferedWriter.write("\n<species>" + pet.getPetSpecies() + "</species>");
+     * bufferedWriter.write("\n<owner>" + pet.getPetOwner() + "</owner>");
+     * bufferedWriter.write("\n<contact>" + pet.getPetOwnerContact() +
+     * "</contact>");
+     * bufferedWriter.write("\n<registrationDate>" + pet.getPetRegistrationDate() +
+     * "</registrationDate>");
+     * bufferedWriter.write("\n<appointments>" + pet.getAppointments() +
+     * "</appointments>");
+     * bufferedWriter.write("\n</pet>");
+     * }
+     * bufferedWriter.write("\n</pets>");
+     * System.out.println("Data written successfully!");
+     * bufferedWriter.close();
+     * 
+     * FileReader reader = new FileReader(file);
+     * BufferedReader bufferedReader = new BufferedReader(reader);
+     * String line;
+     * while ((line = bufferedReader.readLine()) != null) {
+     * System.out.println(line);
+     * }
+     * bufferedReader.close();
+     * 
+     * } catch (IOException ioe) {
+     * System.out.println("An error occured: " + ioe.getMessage());
+     * }
+     * }
+     */
+
+    public static void storeByTxt(String file) {
+        try {
+            FileWriter writer = new FileWriter(file);
+            BufferedWriter bufferedWriter = new BufferedWriter(writer);
+            bufferedWriter.write("***** All Pets Data *****");
+            for (Pet pet : pets.values()) {
+                bufferedWriter.write("\nID: " + pet.getPetID());
+                bufferedWriter.write("\nname: " + pet.getPetName());
+                bufferedWriter.write("\nage: " + pet.getPetAge());
+                bufferedWriter.write("\nspecies: " + pet.getPetSpecies());
+                bufferedWriter.write("\nowner: " + pet.getPetOwner());
+                bufferedWriter.write("\ncontact: " + pet.getPetOwnerContact());
+                bufferedWriter.write("\nregistrationDate: " + pet.getPetRegistrationDate());
+                // for(Appointment appt : pet.getAppointments()){
+                bufferedWriter.write("\nappointments: " + pet.getAppointments());
+                // }
+                bufferedWriter.write("\n----------");
+            }
+            System.out.println("Data written successfully!");
+            bufferedWriter.close();
+
+            FileReader reader = new FileReader(file);
+            BufferedReader bufferedReader = new BufferedReader(reader);
+            String line;
+            while ((line = bufferedReader.readLine()) != null) {
+                System.out.println(line);
+            }
+            bufferedReader.close();
+
+        } catch (IOException ioe) {
+            System.out.println("An error occured: " + ioe.getMessage());
+        }
+    }
+
+    public static void storePetData(boolean newPet) {
+        if (!newPet) {
+
+            System.out.println("Enter a name for file");
+            String nameForFile = scanner.nextLine();
+
+            System.out.println("\nChoose an extension:");
+            System.out.println(
+                    "\n1 - .json" +
+                    // "\n2 - .csv" +
+                    // "\n3 - .xml" +
+                            "\n2 - .txt");
+            try {
+                int extension = scanner.nextInt();
+                scanner.nextLine();
+                FileWriter writer = new FileWriter("filename.txt");
+                switch (extension) {
+                    case 1:
+                        storeByJson(nameForFile + ".json");
+                        writer.write(nameForFile + ".json");
+                        break;
+                    // case 2:
+                    // storeByCsv(nameForFile + ".csv");
+                    // writer.write(nameForFile + ".csv");
+                    // break;
+                    // case 3:
+                    // storeByXml(nameForFile + ".xml");
+                    // writer.write(nameForFile + ".xml");
+                    // break;
+                    case 2:
+                        storeByTxt(nameForFile + ".txt");
+                        writer.write(nameForFile + ".txt");
+                        break;
+                    default:
+                        System.out.println("Invalid extension");
+                        break;
+                }
+                writer.close();
+            } catch (IOException ioe) {
+                System.out.println("Error ocurred: " + ioe.getMessage());
+            }
+
+        } else {
+            storeByTxt("backup.txt");
+        }
+    }
+
+    public static void displayRecords(int choice) {
+        switch (choice) {
+            case 1:
+                // * All registered pets
+                for (Pet pet : pets.values()) {
+                    System.out.println(pet);
+                }
+                break;
+            case 2:
+                // * All appointments for a specific pet
+                System.out.println("Enter pet ID:");
+                int petId = scanner.nextInt();
+                scanner.nextLine();
+                Pet pet = pets.get(petId);
+                System.out.println("ID: " + pet.getPetID() + "\nappointments: " + pet.getAppointments());
+                break;
+            case 3:
+                System.out.println("***** All upcoming appointments *****");
+                for (Pet entry : pets.values()) {
+                    if (entry.getAppointments().isEmpty()) {
+                        continue;
+                    }
+                    ;
+                    System.out.println("ID: " + entry.getPetID());
+                    for (Appointment appt : entry.getAppointments()) {
+                        System.out.println(appt + ",");
+                    }
+                    System.out.println("----------");
+                }
+                break;
+            case 4:
+                System.out.println("***** All appointmnents history *****");
+                for (Pet p : pets.values()) {
+
+                    if (p.getAppointments().isEmpty())
+                        continue;
+                    System.out.println("ID: " + p.getPetID());
+                    for (Appointment before : p.getAppointments()) {
+                        if (before.getAppointmentTime().isBefore(LocalDateTime.now())) {
+                            System.out.println(before);
+                        }
+                    }
+                    System.out.println("----------");
+                }
+                break;
+            default:
+                System.out.print("Sorry, an error occurred. Please try again later.");
+        }
+    }
+
+    public static void generateReport(int userChoice) {
+        switch (userChoice) {
+            case 1:
+                // * Pets with upcoming appointments today
+                LocalDate today = LocalDate.now();
+                System.out.println("Today: " + today);
+                break;
+            case 2:
+                // * Pets with upcoming appointments this week
+                LocalDate istoday = LocalDate.now();
+
+                LocalDate start = istoday.with(
+                        TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
+
+                LocalDate end = istoday.with(
+                        TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY));
+
+                if (!istoday.isBefore(start) &&
+                        !istoday.isAfter(end)) {
+                    System.out.println(start + "\n" + end);
+                }
+                break;
+            case 3:
+                // * Pets with upcoming appointments in the next week
+                LocalDate next = LocalDate.now().with(DayOfWeek.SATURDAY).plusDays(7);
+                System.out.println("next:" + next);
+
+                // LocalDate appointmentDate = next.getAppointmentTime().toLocalDate();
+
+                break;
+            case 4:
+                // * Pets overdue for a vet visit (such as, no vet visit in the last 6 months)
+                for (Pet pet : pets.values()) {
+                    LocalDateTime lastVetVisit = null;
+
+                    for (Appointment appt : pet.getAppointments()) {
+
+                        if (appt.getAppointmentType().equalsIgnoreCase("vet visit")) {
+
+                            if (lastVetVisit == null ||
+                                    appt.getAppointmentTime().isAfter(lastVetVisit)) {
+
+                                lastVetVisit = appt.getAppointmentTime();
+                            }
+                        }
+                    }
+
+                    if (lastVetVisit == null ||
+                            lastVetVisit.isBefore(LocalDateTime.now().minusMonths(6))) {
+                        System.out.println("ID:" + pet.getPetID());
+                        System.out.println("name:" + pet.getPetName());
+                        System.out.println("species:" + pet.getPetSpecies());
+                        System.out.println("Pet is overdue for a vet visit.");
+                    }
+                }
+                break;
+            default:
+                System.out.println("invalid option");
+                break;
+        }
+    }
+}

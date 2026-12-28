@@ -1,0 +1,25 @@
+<data>***** All Pets Data *****</data><pets><pet>
+<petID>1</petID>
+<name>fluffy</name>
+<age>2</age>
+<species>cat</species>
+<owner>charlote</owner>
+<contact>232</contact>
+<registrationDate>2026-11-13</registrationDate>
+<appointments>[]</appointments></pet><pet>
+<petID>2</petID>
+<name>frowel</name>
+<age>1</age>
+<species>dog</species>
+<owner>terry</owner>
+<contact>123-456-7890</contact>
+<registrationDate>2026-11-16</registrationDate>
+<appointments>[grooming|2026-12-23T10:30]</appointments></pet><pet>
+<petID>3</petID>
+<name>cotton</name>
+<age>1</age>
+<species>cat</species>
+<owner>gordon</owner>
+<contact>123-456-7890</contact>
+<registrationDate>2026-11-19</registrationDate>
+<appointments>[]</appointments></pet></pets>
